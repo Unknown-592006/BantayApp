@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BantayApp — Android Parental Monitoring & Application Control</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">ANDROID TELEMETRY PROTOTYPE</span>
+        <h1>BantayApp</h1>
+        <p class="subtitle">Parental Monitoring &amp; Application Control System • Paraiso Elementary School</p>
+      </div>
+      <div class="mode-switch">
+        <button id="btn-parent-mode" class="mode-btn active" onclick="switchMode('parent')">Parent Dashboard</button>
+        <button id="btn-child-mode" class="mode-btn" onclick="switchMode('child')">Child Device Simulator</button>
+        <button id="btn-lock-parent" class="mode-btn outline" onclick="lockParentSession()">Lock PIN</button>
+      </div>
+    </header>
+
+    <!-- PIN Lock Overlay for Parent Account Management -->
+    <div id="pin-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <h2>Parent Account Verification</h2>
+        <p class="muted">Enter 4-digit Parent PIN to access dashboard &amp; restriction rules (Default PIN: <strong>1234</strong>).</p>
+        <input type="password" id="pin-input" maxlength="4" placeholder="••••" inputmode="numeric" />
+        <p id="pin-error" class="error-text hidden">Incorrect PIN. Try 1234.</p>
+        <div class="modal-actions">
+          <button class="btn primary" onclick="verifyPin()">Unlock Dashboard</button>
+          <button class="btn secondary" onclick="bypassToChild()">Switch to Child View</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARENT VIEW -->
+    <main id="parent-view">
+      <!-- Navigation Tabs -->
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="dashboard" onclick="openTab('dashboard')">Parental Dashboard</button>
+        <button class="tab-btn" data-tab="monitoring" onclick="openTab('monitoring')">App Usage Monitoring</button>
+        <button class="tab-btn" data-tab="controls" onclick="openTab('controls')">Screen Time &amp; App Control</button>
+        <button class="tab-btn" data-tab="reports" onclick="openTab('reports')">Usage Reports</button>
+        <button class="tab-btn" data-tab="account" onclick="openTab('account')">Account &amp; Permissions</button>
+      </nav>
+
+      <!-- TAB 1: PARENTAL DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="card kpi">
+            <span class="kpi-label">Total Screen Time Today</span>
+            <strong class="kpi-value" id="kpi-total-time">0h 0m</strong>
+            <span class="kpi-meta" id="kpi-limit-status">Daily Goal: 3h 00m</span>
+          </div>
+          <div class="card kpi">
+            <span class="kpi-label">Educational vs. Recreational</span>
+            <strong class="kpi-value" id="kpi-edu-ratio">0% / 0%</strong>
+            <span class="kpi-meta">Balanced learning &amp; play</span>
+          </div>
+          <div class="card kpi">
+            <span class="kpi-label">Restricted / Blocked Apps</span>
+            <strong class="kpi-value" id="kpi-blocked-count">0 Apps</strong>
+            <span class="kpi-meta">Enforced via Accessibility Overlay</span>
+          </div>
+          <div class="card kpi">
+            <span class="kpi-label">Device Sync Status</span>
+            <strong class="kpi-value">Synced</strong>
+            <span class="kpi-meta" id="kpi-last-sync">UsageStatsManager Active</span>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h3>Quick App Status &amp; Active Rules</h3>
+              <button class="btn small" onclick="openTab('controls')">Manage Limits</button>
+            </div>
+            <div id="dashboard-app-list" class="list-stack"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>School-Day Schedule &amp; Threshold Alerts</h3>
+            </div>
+            <div class="schedule-box">
+              <div class="schedule-row">
+                <div>
+                  <strong>Study &amp; Homework Hours (4:00 PM – 7:00 PM)</strong>
+                  <p class="muted">Automatically restricts Gaming &amp; Social Media apps while keeping Educational tools open.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-study-mode" checked onchange="toggleStudyMode()" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="schedule-row">
+                <div>
+                  <strong>Bedtime Wind-Down (8:30 PM – 6:00 AM)</strong>
+                  <p class="muted">Displays soft-lock wind-down notice before blocking recreational apps.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-bedtime" checked onchange="saveState()" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+            <div class="alert-feed" id="parent-alerts"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: APPLICATION USAGE MONITORING -->
+      <section id="tab-monitoring" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Foreground Application Usage Telemetry (UsageStatsManager)</h3>
+              <p class="muted">Tracks package names, foreground duration, and session counts without reading private messages or call logs.</p>
+            </div>
+            <select id="filter-category" onchange="renderMonitoring()">
+              <option value="ALL">All Categories</option>
+              <option value="Educational">Educational</option>
+              <option value="Gaming">Gaming</option>
+              <option value="Social & Video">Social &amp; Video</option>
+            </select>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Application</th>
+                <th>Package Name</th>
+                <th>Category</th>
+                <th>Time Spent Today</th>
+                <th>Daily Limit</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="monitoring-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: SCREEN TIME MANAGEMENT & APPLICATION CONTROL -->
+      <section id="tab-controls" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Screen Time Limits &amp; Application Access Control</h3>
+              <p class="muted">Configure daily minutes per app or immediately restrict access on the child's Android device.</p>
+            </div>
+            <button class="btn secondary" onclick="resetDemoUsage()">Reset Today's Usage Counters</button>
+          </div>
+          <div id="controls-list" class="control-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: USAGE REPORTS -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Daily &amp; Weekly Usage Summary Report</h3>
+              <p class="muted">Visual breakdown to support transparent parent-child digital guidance.</p>
+            </div>
+            <button class="btn primary" onclick="exportReportCSV()">Export CSV Report</button>
+          </div>
+          <div class="report-bars" id="report-chart"></div>
+          <div class="summary-box" id="report-narrative"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: PARENT ACCOUNT MANAGEMENT & ANDROID PERMISSIONS -->
+      <section id="tab-account" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <h3>Parent Account &amp; Child Profile Settings</h3>
+            <form onsubmit="updateAccountSettings(event)" class="form-stack">
+              <label>Parent / Guardian Name
+                <input type="text" id="input-parent-name" value="Maria Santos (Parent)" required />
+              </label>
+              <label>Supervised Child Name &amp; Grade
+                <input type="text" id="input-child-name" value="Miguel Santos — Grade 4, Paraiso ES" required />
+              </label>
+              <label>Update 4-Digit Security PIN
+                <input type="password" id="input-new-pin" maxlength="4" placeholder="Leave blank to keep current PIN" inputmode="numeric" />
+              </label>
+              <button type="submit" class="btn primary">Save Account Settings</button>
+              <p id="account-save-msg" class="success-text hidden">Settings updated and synced.</p>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Android System Permissions Onboarding Checklist</h3>
+            <p class="muted">Required Android authorizations for reliable background telemetry and overlay enforcement:</p>
+            <div class="perm-list">
+              <div class="perm-item">
+                <div>
+                  <strong>1. Usage Access (PACKAGE_USAGE_STATS)</strong>
+                  <p class="muted">Queries foreground app events via UsageStatsManager API.</p>
+                </div>
+                <span class="badge ok">GRANTED</span>
+              </div>
+              <div class="perm-item">
+                <div>
+                  <strong>2. Accessibility Service (App Detection)</strong>
+                  <p class="muted">Detects foreground package transitions in real time.</p>
+                </div>
+                <span class="badge ok">GRANTED</span>
+              </div>
+              <div class="perm-item">
+                <div>
+                  <strong>3. Display Over Other Apps (SYSTEM_ALERT_WINDOW)</strong>
+                  <p class="muted">Renders soft-lock wind-down &amp; restriction overlays.</p>
+                </div>
+                <span class="badge ok">GRANTED</span>
+              </div>
+              <div class="perm-item">
+                <div>
+                  <strong>4. Battery Optimization Exemption</strong>
+                  <p class="muted">Prevents OS background termination during school hours.</p>
+                </div>
+                <span class="badge ok">ACTIVE</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- CHILD DEVICE SIMULATOR VIEW -->
+    <section id="child-view" class="hidden">
+      <div class="phone-frame">
+        <div class="phone-statusbar">
+          <span>9:41 AM • Android 13</span>
+          <span>BantayApp Guard Active</span>
+        </div>
+        <div class="phone-screen">
+          <h3>Child Android Launcher</h3>
+          <p class="muted">Tap any app below to simulate foreground usage (+10 mins per tap) and test real-time screen-time enforcement.</p>
+          <div id="child-app-grid" class="child-grid"></div>
+        </div>
+
+        <!-- Soft-Lock / Hard-Lock Restriction Overlay -->
+        <div id="lock-overlay" class="lock-overlay hidden">
+          <div class="lock-card">
+            <span class="badge warn">APPLICATION RESTRICTED</span>
+            <h2 id="lock-app-title">App Time Limit Reached</h2>
+            <p id="lock-reason">You have reached your daily screen-time limit set by your parent.</p>
+            <div class="lock-actions">
+              <button class="btn primary" onclick="closeLockOverlay()">Return to Home Screen</button>
+              <button class="btn outline-light" onclick="requestExtraTime()">Ask Parent for +15 Mins</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
